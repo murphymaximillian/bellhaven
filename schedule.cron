@@ -1,0 +1,3 @@
+# Run daily at 06:00 in the machine's local timezone.
+# Replace the checkout path. The private .env file sets BELLHAVEN_TOKEN.
+0 6 * * * cd "/absolute/path/to/Clipboard-analyst" && set -a && . ./.env && set +a && python3 app.py run >> bellhaven-cron.log 2>&1

@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light;
+  --ink: #182720;
+  --muted: #526459;
+  --accent: #11533e;
+  --border: #d6e2db;
+  --panel: #fff;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: #f2f6f3;
+}
+* { box-sizing: border-box; }
+main { width: min(960px, 100% - 32px); margin: 36px auto 64px; }
+header p { margin: 0; color: var(--accent); font-weight: 650; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.1; letter-spacing: -.045em; margin: 8px 0 12px; }
+h2 { font-size: 1.32rem; margin: 6px 0 0; }
+h3 { font-size: .94rem; margin: 16px 0 6px; }
+p { margin: 5px 0; }
+a { color: var(--accent); text-underline-offset: .16em; }
+.summary, .muted { color: var(--muted); }
+nav { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); margin: 18px 0; }
+nav a { padding: 8px 12px; text-decoration: none; }
+nav a[aria-current] { border-bottom: 3px solid var(--accent); font-weight: 700; }
+article { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin: 16px 0; overflow-wrap: anywhere; }
+.card-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.pill, .state { background: #e5f1eb; color: #164a36; border-radius: 6px; padding: 3px 8px; font-size: .8rem; font-weight: 650; display: inline-block; }
+.state { background: #eef2ef; color: var(--muted); }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.compare section { padding: 10px 14px; border: 1px solid var(--border); border-radius: 9px; }
+.compare h3 { margin-top: 0; }
+ul { padding-left: 22px; margin: 4px 0 10px; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9rem; }
+th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; white-space: pre-line; }
+thead { background: #eff5f0; }
+form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+button { font: inherit; font-weight: 650; border: 1px solid var(--accent); border-radius: 7px; background: var(--accent); color: white; padding: 8px 12px; cursor: pointer; }
+button.quiet { background: var(--panel); color: var(--accent); }
+:focus-visible { outline: 3px solid #b16524; outline-offset: 3px; }
+.notice { background: #fff3d6; border: 1px solid #e5cb85; border-radius: 8px; padding: 10px 12px; }
+@media (max-width: 650px) { .compare { grid-template-columns: 1fr; } article { padding: 14px; } }
