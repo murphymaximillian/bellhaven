@@ -25,7 +25,7 @@ def account(account_id, name="Bellhaven at Ash", **updates):
     return {
         "id": account_id, "name": name, "street": "12 N Ash St", "city": "Findlay",
         "state": "OH", "zip": "45840", "parent_id": "bell", "status": "Active",
-        "note": "", "lifetime_revenue": 0, "outstanding_ar": 0, **updates,
+        "note": "", "lifetime_revenue": 0, "outstanding_ar": 0, "care_type": "Memory Care", **updates,
     }
 
 
@@ -191,8 +191,32 @@ class ReconciliationTest(unittest.TestCase):
         second = location("Bellhaven Nursing Pavilion", slug="pavilion")
         proposals, _ = plan([self.locations[0], second], crm.accounts(), find_parent(crm.accounts()))
         by_url = {proposal["location"]["url"]: proposal["kind"] for proposal in proposals}
-        self.assertEqual(by_url[self.locations[0]["url"]], "update")
+        self.assertNotIn(self.locations[0]["url"], by_url)
         self.assertEqual(by_url[second["url"]], "ambiguous")
+
+    def test_missing_care_type_on_existing_record(self):
+        self.locations[0]["care"] = ["Assisted Living"]
+        crm = FakeCRM([self.parent, account("existing", care_type="")])
+        self.queue(crm)
+        item = self.review.list()[0]
+        self.assertEqual(item["fields"], {"care_type": "Assisted Living"})
+        self.review.decide(item["id"], "approve", crm)
+        self.assertEqual(crm.get("existing")["care_type"], "Assisted Living")
+        self.assertEqual(crm.creates, 0)
+
+    def test_compass_abbreviation_prevents_false_new_and_unlisted_pair(self):
+        self.locations[0].update(name="Bellhaven of Chesterton", street="1250 NW Franklin Street")
+        crm = FakeCRM([self.parent, account("existing", "Chesterton Senior Commons",
+                                            street="1250 Northwest Franklin St")])
+        self.queue(crm)
+        item = self.review.list()[0]
+        self.assertEqual(item["kind"], "update")
+        self.assertEqual(item["fields"], {"name": "Bellhaven of Chesterton"})
+
+    def test_published_street_does_not_overwrite_billing_po_box(self):
+        crm = FakeCRM([self.parent, account("existing", street="P.O. Box 12", phone="(419) 555-0150")])
+        self.queue(crm)
+        self.assertEqual(self.review.list(), [])
 
     def test_create_and_unlisted_apply(self):
         crm = FakeCRM([self.parent, account("absent", "Elsewhere", street="2 Elm Street")])
@@ -201,6 +225,7 @@ class ReconciliationTest(unittest.TestCase):
             self.review.decide(row["id"], "approve", crm)
         self.assertEqual(crm.get("absent")["status"], "Needs Review")
         self.assertEqual(crm.get("created-1")["parent_id"], "bell")
+        self.assertEqual(crm.get("created-1")["care_type"], "Memory Care")
         self.queue(crm)
         self.assertEqual({row["state"] for row in self.review.list()}, {"applied"})
 

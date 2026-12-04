@@ -165,7 +165,8 @@ class Review:
 
     @staticmethod
     def verify_snapshot(current, before):
-        changed = [field for field in SNAPSHOT if current.get(field) != before.get(field)]
+        changed = [field for field in (*SNAPSHOT, "care_type")
+                   if field in before and current.get(field) != before[field]]
         if changed:
             raise StaleProposal("CRM fields changed since review: " + ", ".join(changed) + ". Run again.")
 
@@ -183,6 +184,8 @@ class Review:
             existing = marked[0]
             if not all(existing.get(key) == fields[key] for key in (*PROFILE, "parent_id")):
                 raise StaleProposal("The created account has changed. Investigate before retrying.")
+            if fields.get("care_type") and existing.get("care_type") != fields["care_type"]:
+                raise StaleProposal("The created account's care type differs. Scan again to review it separately.")
             return existing["id"]
         original_id = (item["account"] or {}).get("id")
         for account in rows:
@@ -201,6 +204,6 @@ class Review:
             raise SourceError("CRM creation response omitted the ID. Retry to check the reference.")
         db.execute("UPDATE proposals SET marker_target=? WHERE id=?", (account_id, proposal_id))
         actual = crm.get(account_id)
-        if not all(actual.get(key) == fields[key] for key in (*PROFILE, "parent_id", "status")):
+        if not all(actual.get(key) == value for key, value in fields.items()):
             raise SourceError("CRM did not confirm the account fields.")
         return account_id

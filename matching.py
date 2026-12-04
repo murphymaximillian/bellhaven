@@ -12,6 +12,12 @@ ADDRESS_WORDS = {
     "boulevard": "blvd", "court": "ct", "place": "pl", "highway": "hwy",
     "parkway": "pkwy", "circle": "cir", "terrace": "ter", "north": "n",
     "south": "s", "east": "e", "west": "w", "suite": "unit", "ste": "unit",
+    "northeast": "ne", "northwest": "nw", "southeast": "se", "southwest": "sw",
+}
+CARE_TYPES = {
+    "assisted living": "Assisted Living",
+    "memory support": "Memory Care",
+    "short term rehabilitation nursing": "Skilled Nursing",
 }
 PROFILE = ("name", "street", "city", "state", "zip")
 SNAPSHOT = (*PROFILE, "parent_id", "status", "note", "lifetime_revenue",
@@ -137,16 +143,39 @@ def proposed_note(account, reason):
 
 
 def proposal(kind, title, location, account, fields, evidence, **details):
+    before = snapshot(account) if account else None
+    if before is not None and kind in {"update", "reparent"} and "care_type" in fields:
+        before["care_type"] = account.get("care_type")
     return {
         "kind": kind, "title": title, "location": location,
-        "account": snapshot(account) if account else None, "fields": fields,
+        "account": before, "fields": fields,
         "evidence": evidence, **details,
     }
 
 
+def published_care_type(location):
+    return next((CARE_TYPES[key] for care in location["care"] if (key := norm(care)) in CARE_TYPES), None)
+
+
 def new_fields(location, parent):
-    return {**{field: location[field] for field in PROFILE},
-            "parent_id": parent["id"], "status": "Active"}
+    fields = {**{field: location[field] for field in PROFILE},
+              "parent_id": parent["id"], "status": "Active"}
+    if care := published_care_type(location):
+        fields["care_type"] = care
+    return fields
+
+
+def profile_changes(location, account):
+    compare = {"name": name_key, "street": street, "city": norm, "state": norm, "zip": postal}
+    fields = {field: location[field] for field in PROFILE
+              if compare[field](account.get(field)) != compare[field](location[field])}
+    if re.match(r"^p\s*o\s*box\b", norm(account.get("street"))):
+        # A public physical address does not establish a replacement billing address.
+        for field in ("street", "city", "state", "zip"):
+            fields.pop(field, None)
+    if not clean(account.get("care_type")) and (care := published_care_type(location)):
+        fields["care_type"] = care
+    return fields
 
 
 def canonical_rank(candidate, parent_id, successor_ids):
@@ -221,8 +250,7 @@ def plan(locations, accounts, parent):
         winner = max(cluster, key=lambda match: canonical_rank(match, parent_id, successors))
         account = winner["account"]
         covered.update(match["account"]["id"] for match in cluster)
-        fields = {field: location[field] for field in PROFILE
-                  if clean(account.get(field)) != clean(location[field])}
+        fields = profile_changes(location, account)
         if account.get("status") == "Inactive":
             fields["status"] = "Active"
         kind = "update"
@@ -238,6 +266,8 @@ def plan(locations, accounts, parent):
                 fields = {}
         if fields or kind == "ambiguous":
             evidence = list(winner["reasons"])
+            if "care_type" in fields:
+                evidence.append(f"Published care offering maps to {fields['care_type']} in the CRM.")
             if kind == "chow":
                 evidence.append("Revenue history and outstanding AR require a successor account.")
             if kind == "ambiguous":
