@@ -3,6 +3,7 @@ import argparse
 import getpass
 import hmac
 import os
+import re
 import secrets
 import sys
 from collections import Counter
@@ -225,12 +226,16 @@ def run_pipeline(review, crm):
 
 
 def start_token():
-    value = getpass.getpass("Paste the Clipboard API token or assessment welcome link, then press Enter: ").strip()
-    if value.startswith(SITE + "/welcome/"):
-        value = urlsplit(value).path.removeprefix("/welcome/").strip("/")
-    if not value.startswith("bh_") or not all(c.isascii() and (c.isalnum() or c in "_-") for c in value):
-        raise SourceError("Use the personal token on the assessment welcome page, or paste the welcome link itself.")
-    return value
+    value = getpass.getpass("Paste the Clipboard API token or assessment welcome link, then press Enter: ")
+    token = r"bh_[A-Za-z0-9_-]+"
+    pasted = re.fullmatch(token, value.strip().strip("<>\"'"))
+    link = re.search(re.escape(SITE) + r"/welcome/(" + token + ")", value.replace(r"\:", ":"))
+    bearer = re.search(r"\bAuthorization:\s*Bearer\s+(" + token + ")", value, re.IGNORECASE)
+    if pasted:
+        return pasted[0]
+    if link or bearer:
+        return (link or bearer)[1]
+    raise SourceError("Use the personal token on the assessment welcome page, or paste the welcome link itself.")
 
 
 def main():

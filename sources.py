@@ -7,6 +7,10 @@ from urllib.parse import quote, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 SITE = "https://analyst-assessment-production.up.railway.app"
+ACCOUNT_FIELDS = {
+    "id": "account_id", "street": "billing_street", "city": "billing_city",
+    "state": "billing_state", "zip": "billing_zip",
+}
 
 
 class SourceError(RuntimeError):
@@ -166,8 +170,7 @@ class CRM:
             if not isinstance(rows, list):
                 raise SourceError("Unrecognized CRM list response")
             for row in rows:
-                if not isinstance(row, dict):
-                    raise SourceError("CRM account list contains an invalid record")
+                row = self.account_fields(row)
                 account_id = row.get("id")
                 if not account_id or account_id in seen:
                     raise SourceError("CRM pagination repeated or omitted an account ID")
@@ -183,11 +186,27 @@ class CRM:
                 return accounts
         raise SourceError("CRM pagination exceeded 100 pages")
 
+    @staticmethod
+    def account_fields(result):
+        if isinstance(result, dict) and isinstance(result.get("data"), dict):
+            result = result["data"]
+        if not isinstance(result, dict):
+            raise SourceError("CRM returned an invalid account record")
+        account = dict(result)
+        for local, remote in ACCOUNT_FIELDS.items():
+            if remote in result:
+                account[local] = result[remote]
+        return account
+
+    @staticmethod
+    def write_fields(fields):
+        return {ACCOUNT_FIELDS.get(key, key): value for key, value in fields.items()}
+
     def get(self, account_id):
-        return self.call("/accounts/" + quote(account_id, safe=""))
+        return self.account_fields(self.call("/accounts/" + quote(account_id, safe="")))
 
     def create(self, fields):
-        return self.call("/accounts", method="POST", body=fields)
+        return self.account_fields(self.call("/accounts", method="POST", body=self.write_fields(fields)))
 
     def patch(self, account_id, fields):
-        return self.call("/accounts/" + quote(account_id, safe=""), method="PATCH", body=fields)
+        return self.call("/accounts/" + quote(account_id, safe=""), method="PATCH", body=self.write_fields(fields))

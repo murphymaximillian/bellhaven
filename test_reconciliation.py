@@ -63,7 +63,7 @@ class FakeCRM:
 
 class ScrapeTest(unittest.TestCase):
     def test_interactive_start_accepts_assessment_link_or_token(self):
-        for value in ("bh_fixture", SITE + "/welcome/bh_fixture"):
+        for value in ("bh_fixture", SITE + "/welcome/bh_fixture", 'curl -H "Authorization: Bearer bh_fixture"'):
             with self.subTest(value=value), patch("app.getpass.getpass", return_value=value):
                 self.assertEqual(start_token(), "bh_fixture")
         with patch("app.getpass.getpass", return_value=""), self.assertRaises(SourceError):
@@ -96,10 +96,24 @@ class ScrapeTest(unittest.TestCase):
     def test_api_pagination(self):
         client = CRM("synthetic-token")
         with patch.object(client, "call", side_effect=[
-            {"items": [{"id": str(index)} for index in range(50)], "total": 51},
-            {"items": [{"id": "50"}], "total": 51},
+            {"data": [{"account_id": str(index)} for index in range(50)], "page": 1, "total": 51},
+            {"data": [{"account_id": "50"}], "page": 2, "total": 51},
         ]):
             self.assertEqual(len(client.accounts()), 51)
+
+    def test_live_account_field_names_are_used_for_reads_and_writes(self):
+        client = CRM("synthetic-token")
+        response = {"data": {"account_id": "crm-id", "billing_street": "12 N Ash St",
+                             "billing_city": "Findlay", "billing_state": "OH", "billing_zip": "45840"}}
+        with patch.object(client, "call", return_value=response) as call:
+            account = client.get("crm-id")
+            self.assertEqual([account[key] for key in ("id", "street", "city", "state", "zip")],
+                             ["crm-id", "12 N Ash St", "Findlay", "OH", "45840"])
+            self.assertEqual(client.create({"street": "12 N Ash St"})["id"], "crm-id")
+            call.assert_called_with("/accounts", method="POST", body={"billing_street": "12 N Ash St"})
+            client.patch("crm-id", {"zip": "45840", "parent_id": "parent"})
+            call.assert_called_with("/accounts/crm-id", method="PATCH",
+                                    body={"billing_zip": "45840", "parent_id": "parent"})
 
 
 class ReconciliationTest(unittest.TestCase):
