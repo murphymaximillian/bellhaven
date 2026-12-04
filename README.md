@@ -4,18 +4,13 @@ A daily, read-only comparison of Bellhaven’s published communities with the CR
 
 ## Run locally
 
-From the repository root, enter the bearer token from the assessment welcome page when prompted. The token stays out of command history, the repository, and the review database.
+From the repository root, run this command. When prompted, paste either the personal API token or the assessment welcome link and press Enter. Terminal hides your input. The token stays out of command history, the repository, and the review database.
 
 ```sh
-printf 'Assessment token: '
-IFS= read -r -s BELLHAVEN_TOKEN
-printf '\n'
-export BELLHAVEN_TOKEN
-python3 app.py run
-python3 app.py review
+python3 app.py start
 ```
 
-Open [the review queue](http://127.0.0.1:8765). Run the first command again to refresh the queue while the app is open. The default database is `data/review.sqlite3`. Both commands accept `--db` for another location. Keep the same database for daily scans and the review app so decisions carry over.
+Open [the review queue](http://127.0.0.1:8765) after Terminal prints the review URL. To refresh interactively, stop the app with Ctrl+C and run it again. For unattended use, set `BELLHAVEN_TOKEN` and use `python3 app.py run` for the pipeline or `python3 app.py review` for the review server. The default database is `data/review.sqlite3`. All commands accept `--db` for another location. Keep the same database for daily scans and the review app so decisions carry over.
 
 Run `python3 -m unittest -v` for the tests. They use controlled CRM responses and never contact the assessment or write to its CRM.
 

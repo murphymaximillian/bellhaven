@@ -1,5 +1,6 @@
 """Run the read-only pipeline or open the local review application."""
 import argparse
+import getpass
 import hmac
 import os
 import secrets
@@ -12,7 +13,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from matching import find_parent, plan
 from review import Review, digest
-from sources import CRM, SourceError, scrape
+from sources import CRM, SITE, SourceError, scrape
 
 LABELS = {
     "create": "Create account", "update": "Update details", "reparent": "Change parent",
@@ -223,26 +224,37 @@ def run_pipeline(review, crm):
     return findings, report
 
 
+def start_token():
+    value = getpass.getpass("Paste the Clipboard API token or assessment welcome link, then press Enter: ").strip()
+    if value.startswith(SITE + "/welcome/"):
+        value = urlsplit(value).path.removeprefix("/welcome/").strip("/")
+    if not value.startswith("bh_") or not all(c.isascii() and (c.isalnum() or c in "_-") for c in value):
+        raise SourceError("Use the personal token on the assessment welcome page, or paste the welcome link itself.")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("run", "review"))
+    parser.add_argument("command", choices=("start", "run", "review"))
     parser.add_argument("--db", default=os.environ.get("BELLHAVEN_DB", "data/review.sqlite3"))
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     try:
         token = os.environ.get("BELLHAVEN_TOKEN", "").strip()
+        if args.command == "start" and not token:
+            token = start_token()
         crm = CRM(token)
         review = Review(args.db, digest(token))
-        if args.command == "run":
+        if args.command in {"start", "run"}:
             run_pipeline(review, crm)
-        else:
+        if args.command in {"start", "review"}:
             with HTTPServer(("127.0.0.1", args.port), handler(review, crm, args.port)) as server:
                 print(f"Review queue: http://127.0.0.1:{args.port}", flush=True)
                 server.serve_forever()
     except (SourceError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 1
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):
         return 0
     return 0
 

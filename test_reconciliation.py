@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
 from unittest.mock import patch
 
-from app import handler, run_pipeline
+from app import handler, run_pipeline, start_token
 from matching import find_parent, plan
 from review import Review
 from sources import CRM, SITE, SourceError, scrape
@@ -62,6 +62,13 @@ class FakeCRM:
 
 
 class ScrapeTest(unittest.TestCase):
+    def test_interactive_start_accepts_assessment_link_or_token(self):
+        for value in ("bh_fixture", SITE + "/welcome/bh_fixture"):
+            with self.subTest(value=value), patch("app.getpass.getpass", return_value=value):
+                self.assertEqual(start_token(), "bh_fixture")
+        with patch("app.getpass.getpass", return_value=""), self.assertRaises(SourceError):
+            start_token()
+
     def test_directory_pagination_homepage_and_details(self):
         detail = """<h1>{name}</h1><dl class='detail'>
             <dt>Address</dt><dd>1800 N Blanchard St<br>Findlay, OH 45840</dd>
