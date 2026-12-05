@@ -144,8 +144,8 @@ def proposed_note(account, reason):
 
 def proposal(kind, title, location, account, fields, evidence, **details):
     before = snapshot(account) if account else None
-    if before is not None and kind in {"update", "reparent"} and "care_type" in fields:
-        before["care_type"] = account.get("care_type")
+    if before is not None and kind in {"update", "reparent"}:
+        before.update({field: account.get(field) for field in ("care_type", "phone") if field in fields})
     return {
         "kind": kind, "title": title, "location": location,
         "account": before, "fields": fields,
@@ -162,6 +162,8 @@ def new_fields(location, parent):
               "parent_id": parent["id"], "status": "Active"}
     if care := published_care_type(location):
         fields["care_type"] = care
+    if len(phone(location.get("phone"))) == 10:
+        fields["phone"] = location["phone"]
     return fields
 
 
@@ -175,6 +177,8 @@ def profile_changes(location, account):
             fields.pop(field, None)
     if not clean(account.get("care_type")) and (care := published_care_type(location)):
         fields["care_type"] = care
+    if not clean(account.get("phone")) and len(phone(location.get("phone"))) == 10:
+        fields["phone"] = location["phone"]
     return fields
 
 
@@ -268,6 +272,8 @@ def plan(locations, accounts, parent):
             evidence = list(winner["reasons"])
             if "care_type" in fields:
                 evidence.append(f"Published care offering maps to {fields['care_type']} in the CRM.")
+            if "phone" in fields:
+                evidence.append("The website publishes this facility phone number.")
             if kind == "chow":
                 evidence.append("Revenue history and outstanding AR require a successor account.")
             if kind == "ambiguous":

@@ -25,7 +25,8 @@ def account(account_id, name="Bellhaven at Ash", **updates):
     return {
         "id": account_id, "name": name, "street": "12 N Ash St", "city": "Findlay",
         "state": "OH", "zip": "45840", "parent_id": "bell", "status": "Active",
-        "note": "", "lifetime_revenue": 0, "outstanding_ar": 0, "care_type": "Memory Care", **updates,
+        "note": "", "lifetime_revenue": 0, "outstanding_ar": 0, "care_type": "Memory Care",
+        "phone": "(419) 555-0190", **updates,
     }
 
 
@@ -203,6 +204,16 @@ class ReconciliationTest(unittest.TestCase):
         self.review.decide(item["id"], "approve", crm)
         self.assertEqual(crm.get("existing")["care_type"], "Assisted Living")
         self.assertEqual(crm.creates, 0)
+
+    def test_missing_phone_is_filled_but_a_new_value_blocks_approval(self):
+        crm = FakeCRM([self.parent, account("existing", phone="")])
+        self.queue(crm)
+        item = next(row for row in self.review.list() if row["state"] == "pending")
+        self.assertEqual(item["fields"], {"phone": "(419) 555-0150"})
+        crm.rows["existing"]["phone"] = "(419) 555-0199"
+        self.review.decide(item["id"], "approve", crm)
+        self.assertEqual(crm.get("existing")["phone"], "(419) 555-0199")
+        self.assertEqual(self.review.list()[0]["state"], "stale")
 
     def test_compass_abbreviation_prevents_false_new_and_unlisted_pair(self):
         self.locations[0].update(name="Bellhaven of Chesterton", street="1250 NW Franklin Street")

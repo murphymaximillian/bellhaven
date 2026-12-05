@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from matching import PROFILE, SNAPSHOT, billing_present, protected, same_facility
+from matching import PROFILE, SNAPSHOT, billing_present, phone, protected, same_facility
 from sources import SourceError
 
 
@@ -150,6 +150,8 @@ class Review:
         if all(current.get(field) == value for field, value in fields.items()):
             return
         self.verify_snapshot(current, before)
+        if "phone" in fields and phone(current.get("phone")) != phone(before.get("phone")):
+            raise StaleProposal("The CRM phone changed since review. Scan again before applying.")
         if kind == "reparent" and protected(current):
             raise StaleProposal("The direct reparent is no longer valid under the billing rule. Run again.")
         if kind == "duplicate":
